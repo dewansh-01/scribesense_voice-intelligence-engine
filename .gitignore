@@ -1,0 +1,71 @@
+# ── Secrets & environment ─────────────────────────────────────────────
+# NEVER commit these. .env holds Knowlarity/HF/OpenAI keys; the whole
+# point of the env-based config is that credentials stay off git.
+.env
+.env.*
+!.env.example          # keep the placeholder template, ignore real ones
+*.pem
+*.key
+secrets/
+
+# ── Pilot outputs: transcripts, ratings, gold sets ────────────────────
+# Customer-call PII + model outputs. Regenerable, and not for the repo.
+output/
+transcripts/
+ratings/
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+goldset_*.json
+eval_results.json
+
+# ── Model weights & caches ────────────────────────────────────────────
+# Whisper CT2 folders and HF/torch caches are huge and machine-local.
+whisper-hinglish-ct2/
+models/
+*.ct2
+*.bin
+*.pt
+*.pth
+*.onnx
+.cache/
+huggingface/
+
+# ── Python: bytecode, build, packaging ────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+*.egg
+
+# ── Virtual environments & uv ─────────────────────────────────────────
+# The venv is machine-specific (Windows paths, CUDA wheels) — never push it.
+# Do commit uv.lock if you adopt it, so installs are reproducible.
+.venv/
+venv/
+env/
+stage0/venv/
+.uv/
+# uv.lock            # (leave committed — uncomment only to ignore it)
+
+# ── Notebooks ─────────────────────────────────────────────────────────
+# Strip outputs before committing; outputs can leak PII + bloat diffs.
+.ipynb_checkpoints/
+
+# ── IDE / editor / OS cruft ───────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Logs & scratch ────────────────────────────────────────────────────
+*.log
+logs/
+tmp/
+scratch/

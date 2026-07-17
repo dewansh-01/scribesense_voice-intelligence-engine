@@ -23,6 +23,12 @@ def _opt(k, d=""):
 def _int(k, d):
     return int(os.environ.get(k, d))
 
+def _bool(k, d=False):
+    return os.environ.get(k, str(d)).strip().lower() in ("1", "true", "yes", "on")
+
+def _float(k, d):
+    return float(os.environ.get(k, d))
+
 
 # --- Knowlarity (ingest) ---
 KNOWLARITY_AUTH_KEY = _opt("KNOWLARITY_AUTH_KEY")
@@ -52,3 +58,10 @@ OUT_DIR = _opt("OUT_DIR", "output")
 TRANSCRIPT_DIR = os.path.join(OUT_DIR, "transcripts")
 RATING_DIR = os.path.join(OUT_DIR, "ratings")
 RUBRIC_PATH = _opt("RUBRIC_PATH", "rubric.yaml")
+
+CORRECT_TRANSCRIPT = _bool("CORRECT_TRANSCRIPT", True)   # LLM cleanup before scoring
+VAD_THRESHOLD      = _float("VAD_THRESHOLD", 0.5)        # higher = stricter silence removal
+VAD_MIN_SILENCE_MS = _int("VAD_MIN_SILENCE_MS", 500)
+
+MIN_SEGMENTS = _int("MIN_SEGMENTS", 3)     # fewer => dead call, skip
+MIN_WORDS    = _int("MIN_WORDS", 20)       # real speech, not hold music

@@ -46,8 +46,15 @@ def transcribe_and_diarize(audio: np.ndarray) -> tuple[list[dict], str]:
         raise RuntimeError("call load_models() first")
     diar = _diarizer({"waveform": torch.from_numpy(audio).unsqueeze(0), "sample_rate": 16000},
                      **({"num_speakers": config.NUM_SPEAKERS} if config.NUM_SPEAKERS else {}))
-    segs, _info = _whisper.transcribe(audio, language=config.WHISPER_LANGUAGE,
-                                      beam_size=config.WHISPER_BEAM_SIZE, vad_filter=True)
+    segs, _info = _whisper.transcribe(
+        audio,
+        language=config.WHISPER_LANGUAGE,
+        beam_size=config.WHISPER_BEAM_SIZE,
+        vad_filter=True,
+        vad_parameters={"threshold": config.VAD_THRESHOLD,
+                        "min_silence_duration_ms": config.VAD_MIN_SILENCE_MS},
+        condition_on_previous_text=False,   # stops the runaway word-salad you saw
+    )
     segments, lines = [], []
     for s in segs:
         txt = s.text.strip()

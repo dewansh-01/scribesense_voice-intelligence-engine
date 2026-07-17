@@ -22,6 +22,7 @@ import ingest
 import audio as audio_mod
 import asr
 import scorer
+import correct
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("pilot")
@@ -86,6 +87,13 @@ def main():
             try:
                 wav, dur = audio_mod.fetch_waveform(str(row["call_recording"]))
                 segments, transcript = asr.transcribe_and_diarize(wav)
+                # --- content gate: skip dead calls (metadata talk_time is unreliable) ---
+                real_segs = [s for s in segments if s.get("text", "").strip()
+                            and s["text"].strip().lower() != "[inaudible]"]
+                word_count = sum(len(s["text"].split()) for s in real_segs)
+                if len(real_segs) < config.MIN_SEGMENTS or word_count < config.MIN_WORDS:
+                    log.info("       SKIP dead call %s (%d segs, %d words)", uuid, len(real_segs), word_count)
+                    continue
             except Exception as e:
                 log.error("transcription failed for %s: %s", uuid, e)
                 continue
@@ -96,18 +104,39 @@ def main():
                       open(os.path.join(config.TRANSCRIPT_DIR, f"{uuid}.json"), "w",
                            encoding="utf-8"), ensure_ascii=False, indent=2)
             log.info("[%d/%d] %s (%.0fs, %d segs)", i + 1, len(sample), uuid, dur, len(segments))
+        
+        # --- optional LLM cleanup before scoring / gold set ---
+        corrected = None
+        if config.CORRECT_TRANSCRIPT:
+            c_txt = os.path.join(config.TRANSCRIPT_DIR, f"{uuid}.corrected.txt")
+            if os.path.exists(c_txt):
+                corrected = open(c_txt, encoding="utf-8").read()
+            else:
+                try:
+                    corrected = correct.correct_transcript(transcript, config.CHAT_MODEL)
+                    open(c_txt, "w", encoding="utf-8").write(corrected)
+                    log.info("       corrected transcript written")
+                except Exception as e:
+                    log.error("correction failed for %s: %s", uuid, e)
+        scoring_input = corrected or transcript
 
         if args.score:
             try:
-                rating = scorer.score(transcript, prompt_tmpl, config.CHAT_MODEL, rubric)
+                rating = scorer.score(scoring_input, prompt_tmpl, config.CHAT_MODEL, rubric)
                 json.dump(rating, open(os.path.join(config.RATING_DIR, f"{uuid}.json"), "w",
                                        encoding="utf-8"), ensure_ascii=False, indent=2)
             except Exception as e:
                 log.error("scoring failed for %s: %s", uuid, e)
 
         if args.emit_goldset:
-            gold_items.append({"call_uuid": uuid, "transcript": transcript,
-                               "gold": _empty_gold(rubric)})
+            gold_items.append({
+                "call_uuid": uuid,
+                "recording_url": str(row.get("call_recording", "")),  # label from the AUDIO
+                "transcript_raw": transcript,
+                "transcript_corrected": corrected,
+                "transcript": scoring_input,        # what actually gets scored
+                "gold": _empty_gold(rubric),
+            })
 
     if args.emit_goldset and gold_items:
         path = os.path.join(config.OUT_DIR, "goldset_template.json")

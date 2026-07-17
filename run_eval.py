@@ -45,7 +45,8 @@ def main():
 
     gold_items = json.load(open(args.goldset, encoding="utf-8"))
     golds = [it["gold"] for it in gold_items]
-    transcripts = [it["transcript"] for it in gold_items]
+    field = "transcript_corrected" if config.CORRECT_TRANSCRIPT else "transcript_raw"
+    transcripts = [(it.get(field) or it.get("transcript") or it.get("transcript_raw")) for it in gold_items]
     log.info("Loaded %d gold calls", len(gold_items))
 
     rubric = scorer.load_rubric()
